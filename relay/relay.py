@@ -2,9 +2,9 @@
 import os, queue, re, threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-CHANNELS = os.environ["CHANNEL"].split(",")          # one per laptop
 MAX = 12 * 1024 * 1024
-inboxes = {c: queue.Queue(maxsize=16) for c in CHANNELS}
+inboxes: dict = {}          # one per laptop, created when that laptop connects
+MAX_LAPTOPS = 50
 waiting: dict = {}
 
 
@@ -25,12 +25,13 @@ class H(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path == "/":
             return self.send(200, b"ok")
-        m = re.fullmatch(r"/c/(\w+)/next", self.path)
-        if not m or m[1] not in inboxes:
+        m = re.fullmatch(r"/c/([0-9a-f]{32})/next", self.path)
+        if not m or (m[1] not in inboxes and len(inboxes) >= MAX_LAPTOPS):
             return self.send(404)
+        inbox = inboxes.setdefault(m[1], queue.Queue(maxsize=16))
         try:
             while True:
-                rid, body = inboxes[m[1]].get(timeout=20)
+                rid, body = inbox.get(timeout=20)
                 if rid in waiting:                  # skip requests the phone gave up on
                     return self.send(200, body, rid)
         except queue.Empty:
