@@ -35,6 +35,7 @@ input{background:#151515;border:1px solid #222;border-radius:16px;padding:16px}i
 @keyframes sweep{to{rotate:360deg}}@keyframes ping{from{scale:.05;opacity:1}to{scale:1.12;opacity:0}}@keyframes core{to{scale:1.5;box-shadow:0 0 18px #fff}}
 @keyframes appear{from{opacity:0;scale:.2;filter:blur(8px)}}@keyframes float{50%{translate:0 -5px}}@keyframes halo{to{box-shadow:0 0 0 16px #fff0}}
 #hv{width:120px;height:120px;flex:none;font:600 44px/120px sans-serif}#hv.photo{background-size:cover}
+#mine details{background:#151515;border-radius:16px;flex:none}#mine summary{display:flex;align-items:center;gap:14px;padding:12px 16px;list-style:none}#mine summary .face{width:44px;height:44px;flex:none;text-align:center;font:600 20px/44px sans-serif;background-color:#2a2a2a}#mine summary .face.photo{background-size:cover}#mine summary span:last-child{margin-left:auto;color:#999}#mine details button{text-align:left;padding:12px 16px}
 </style>
 
 <div id="splash" role="status" aria-label="Loading JARVIS" hidden><canvas></canvas><b></b><small>Your personal assistant</small><i></i></div>
@@ -50,7 +51,7 @@ input{background:#151515;border:1px solid #222;border-radius:16px;padding:16px}i
 <button class="main" onclick="connect()">Connect a laptop</button><button class="link" onclick="account()">Edit profile</button></section>
 
 <section id="connect" hidden><button class="link" style="text-align:left" onclick="home()">‹ Back</button><h1>Devices</h1><p>Tap your laptop to connect.</p><div id="radar"></div>
-<button class="main" onclick="Android.qr()">Scan QR code</button><div id="m" style="display:contents"></div><p id="s"></p><div id="list" style="display:contents"></div>
+<button class="main" onclick="Android.qr()">Scan QR code</button><div id="mine" style="display:contents"></div><div id="m" style="display:contents"></div><p id="s"></p><div id="list" style="display:contents"></div>
 <div class="grow"></div><input id="a" placeholder="Or type the laptop address"><button class="soft" onclick="Android.open(a.value)">Connect</button>
 <button class="link" onclick="scan()">Search again</button></section>
 
@@ -83,9 +84,14 @@ let saved=[],pins=0;
 function pin(name,pic,go,i){const w=document.createElement('div'),f=document.createElement('span'),t=document.createElement('span'),a=pins++*2.2-1.2,r=pins>1?32:26;
  w.className='pin';w.style.left=50+r*Math.cos(a)+'%';w.style.top=50+r*Math.sin(a)+'%';f.className='face';show(f,pic,name);t.textContent=name;w.append(f,t);w.onclick=go;
  if(i!==undefined){const x=document.createElement('button');x.className='x';x.textContent='Remove';x.onclick=e=>{e.stopPropagation();Android.forget(i)};w.append(x);const z=document.createElement('button');z.className='x';z.textContent='Wake';z.onclick=e=>{e.stopPropagation();Android.wake(i)};w.append(z)}if(i===undefined)w.classList.add('found');$('radar').append(w)}
-function connect(){page('connect');$('m').textContent='';$('radar').innerHTML='<i></i><i></i><i></i>';pins=0;saved=JSON.parse(Android.saved());saved.forEach((n,i)=>pin(n,'',()=>Android.use(i),i));near.forEach(show1);scan()}
-function show1(d){const name=d.name||'Laptop';if(!saved.includes(name))pin(name,d.photo,()=>Android.qr())}
-function found(host,d){if(near.has(host))return;near.set(host,d);n++;show1(d);$('s').textContent=''}
+function connect(){page('connect');$('m').textContent='';$('radar').innerHTML='<i></i><i></i><i></i>';pins=0;saved=JSON.parse(Android.saved());near.forEach(show1);mine();scan()}
+function show1(d,host){const i=saved.findIndex(s=>s.lan===host);pin(d.name||'Laptop',d.photo,()=>i<0?Android.qr():Android.use(i))}
+/* paired laptops, each with a drop-down; the account name and face replace the laptop's name when it is found */
+function mine(){const open=[...$('mine').children].map(e=>e.open);$('mine').textContent='';saved.forEach((s,i)=>{const d=near.get(s.lan)||{},name=d.name||s.name,box=document.createElement('details'),head=document.createElement('summary'),f=document.createElement('span'),t=document.createElement('span'),a=document.createElement('span');
+ f.className='face';show(f,d.photo,name);t.textContent=name;a.textContent='▾';head.append(f,t,a);box.append(head);
+ for(const[label,go]of[['Connect',()=>Android.use(i)],['Wake',()=>Android.wake(i)],['Remove',()=>Android.forget(i)]]){const b=document.createElement('button');b.textContent=label;b.onclick=go;box.append(b)}
+ box.open=!!open[i];$('mine').append(box)})}
+function found(host,d){if(near.has(host))return;near.set(host,d);n++;show1(d,host);mine();$('s').textContent=''}
 function done(){busy=false;if(!n&&!saved.length)$('s').textContent='No laptop found nearby'}
 /* the same opening animation as the laptop's page */
 const first=()=>me.name?connect():page('intro');

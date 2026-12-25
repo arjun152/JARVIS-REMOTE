@@ -5,6 +5,7 @@
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE"/>
   <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE"/>
   <uses-permission android:name="android.permission.CAMERA"/>
+  <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION"/>
   <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
   <uses-feature android:name="android.hardware.camera" android:required="false"/>
   <uses-permission android:name="android.permission.RECORD_AUDIO"/>
@@ -21,6 +22,8 @@
     <service android:name=".LinkService" android:foregroundServiceType="connectedDevice|location" android:exported="false"/>
     <activity android:name=".ShareActivity" android:exported="false" android:theme="@android:style/Theme.Translucent.NoTitleBar"/>
     <service android:name=".ShareService" android:foregroundServiceType="mediaProjection" android:exported="false"/>
-    <receiver android:name=".Updater" android:exported="false"/>
+    <receiver android:name=".Updater" android:exported="false">
+      <intent-filter><action android:name="android.intent.action.MY_PACKAGE_REPLACED"/></intent-filter>
+    </receiver>
   </application>
 </manifest>

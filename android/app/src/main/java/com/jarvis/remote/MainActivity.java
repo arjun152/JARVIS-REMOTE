@@ -328,8 +328,9 @@ public class MainActivity extends Activity {
     }
 
     @JavascriptInterface public String saved() {
-        org.json.JSONArray list = devicesSaved(), names = new org.json.JSONArray();
-        for (int i = 0; i < list.length(); i++) names.put(list.optJSONObject(i).optString("name"));
+        org.json.JSONArray list = devicesSaved(), names = new org.json.JSONArray();   // only name and address go to the page
+        for (int i = 0; i < list.length(); i++) try { names.put(new JSONObject().put("name", list.optJSONObject(i).optString("name")).put("lan", list.optJSONObject(i).optString("lan"))); }
+            catch (org.json.JSONException ignored) { }
         return names.toString();
     }
 

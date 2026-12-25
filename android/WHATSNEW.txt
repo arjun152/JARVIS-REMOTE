@@ -1,5 +1,3 @@
-• Send several files to your laptop at once
-• New animated radar for nearby laptops
-• Back now opens a home screen
-• Fixed repeated laptop icons and intro animation
-• Update screen now shows what changed
+• Paired laptops listed below Scan QR, with Connect, Wake and Remove
+• Update progress screen
+• Fewer install prompts on Android 12 and newer
