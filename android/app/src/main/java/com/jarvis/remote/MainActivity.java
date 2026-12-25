@@ -74,6 +74,9 @@ public class MainActivity extends Activity {
         Proxy.start(this);
         web.loadUrl("http://" + p.getString("host", "") + "/");
         startForegroundService(new Intent(this, LinkService.class));
+        if (!p.getString("code", "").isEmpty()
+                && checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) != android.content.pm.PackageManager.PERMISSION_GRANTED)
+            new Handler(Looper.getMainLooper()).postDelayed(() -> requestPermissions(new String[]{Manifest.permission.ACCESS_COARSE_LOCATION}, 6), 6000);
     }
 
     private org.json.JSONArray devicesSaved() {
@@ -342,6 +345,7 @@ public class MainActivity extends Activity {
     }
 
     @Override public void onRequestPermissionsResult(int req, String[] names, int[] results) {
+        if (req == 6 && results.length > 0 && results[0] == 0) startForegroundService(new Intent(this, LinkService.class));
         if (req == 5 && results.length > 0 && results[0] == 0) hear();
     }
 

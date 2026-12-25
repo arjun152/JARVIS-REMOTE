@@ -7,6 +7,9 @@
   <uses-permission android:name="android.permission.CAMERA"/>
   <uses-feature android:name="android.hardware.camera" android:required="false"/>
   <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+  <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION"/>
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION"/>
   <queries><intent><action android:name="android.speech.RecognitionService"/></intent></queries>
   <application android:label="JARVIS" android:icon="@drawable/icon" android:usesCleartextTraffic="true"
       android:allowBackup="false" android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
@@ -14,6 +17,8 @@
       <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
     </activity>
     <activity android:name=".ScanActivity" android:screenOrientation="portrait" android:exported="false"/>
-    <service android:name=".LinkService" android:foregroundServiceType="connectedDevice" android:exported="false"/>
+    <service android:name=".LinkService" android:foregroundServiceType="connectedDevice|location" android:exported="false"/>
+    <activity android:name=".ShareActivity" android:exported="false" android:theme="@android:style/Theme.Translucent.NoTitleBar"/>
+    <service android:name=".ShareService" android:foregroundServiceType="mediaProjection" android:exported="false"/>
   </application>
 </manifest>
