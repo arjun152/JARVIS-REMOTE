@@ -198,7 +198,7 @@ public class MainActivity extends Activity {
                     r = askToPair("http://" + Proxy.HOST, once, id);
                 }
                 JSONObject device = new JSONObject().put("name", r.getString("name")).put("link", r.getString("link"))
-                        .put("code", r.getString("token")).put("lan", lan);
+                        .put("code", r.getString("token")).put("lan", lan).put("mac", r.optString("mac"));
                 runOnUiThread(() -> remember(device));
             } catch (Exception e) {
                 p.edit().putString("link", before).apply();
@@ -265,6 +265,63 @@ public class MainActivity extends Activity {
     }
 
     @JavascriptInterface public void qr() { runOnUiThread(this::scan); }
+
+    @JavascriptInterface public void notifyAccess() {
+        runOnUiThread(() -> startActivity(new Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS")));
+    }
+
+    @JavascriptInterface public void clipSync() {
+        boolean on = !p.getBoolean("clip", false);
+        p.edit().putBoolean("clip", on).apply();
+        runOnUiThread(() -> toast(on ? "Clipboard sync is on. It syncs when you open JARVIS." : "Clipboard sync is off"));
+    }
+
+    /* Android only lets the app on screen read the clipboard, so sync when JARVIS comes to the front */
+    @Override public void onWindowFocusChanged(boolean front) {
+        super.onWindowFocusChanged(front);
+        if (!front || !p.getBoolean("clip", false) || p.getString("code", "").isEmpty()) return;
+        ClipboardManager board = getSystemService(ClipboardManager.class);
+        ClipData clip = board.getPrimaryClip();
+        CharSequence now = clip == null || clip.getItemCount() == 0 ? null : clip.getItemAt(0).getText();
+        boolean secret = clip != null && clip.getDescription().getExtras() != null
+                && clip.getDescription().getExtras().getBoolean("android.content.extra.IS_SENSITIVE");
+        String mine = now == null || secret ? "" : now.toString(), before = p.getString("clipLast", "");
+        boolean send = !mine.isEmpty() && mine.length() <= 1000 && !mine.equals(before);
+        new Thread(() -> {
+            try {
+                HttpURLConnection c = (HttpURLConnection) new URL("http://" + p.getString("host", "") + "/clipboard").openConnection();
+                c.setConnectTimeout(5000);
+                c.setReadTimeout(20000);
+                c.setDoOutput(true);
+                c.setRequestProperty("X-Code", p.getString("code", ""));
+                JSONObject body = send ? new JSONObject().put("text", mine) : new JSONObject();
+                c.getOutputStream().write(body.toString().getBytes("UTF-8"));
+                JSONObject r = new JSONObject(read(c.getInputStream()));
+                String theirs = send ? mine : r.optString("text");
+                if (theirs.isEmpty() || theirs.equals(before)) return;
+                p.edit().putString("clipLast", theirs).apply();
+                if (!send) runOnUiThread(() -> board.setPrimaryClip(ClipData.newPlainText("JARVIS", theirs)));
+            } catch (Exception away) { /* try again next time */ }
+        }).start();
+    }
+
+    @JavascriptInterface public void wake(int index) {
+        JSONObject d = devicesSaved().optJSONObject(index);
+        String mac = d == null ? "" : d.optString("mac");
+        if (!mac.matches("[0-9a-f]{12}")) { runOnUiThread(() -> toast("Scan the QR code once more to enable Wake")); return; }
+        new Thread(() -> {
+            byte[] magic = new byte[102];
+            for (int i = 0; i < 6; i++) magic[i] = (byte) 255;
+            for (int i = 6; i < 102; i++) magic[i] = (byte) Integer.parseInt(mac.substring((i % 6) * 2, (i % 6) * 2 + 2), 16);
+            String lan = d.optString("lan"), ip = lan.substring(0, Math.max(0, lan.indexOf(':')));
+            try (DatagramSocket s = new DatagramSocket()) {
+                s.setBroadcast(true);
+                for (String to : new String[]{"255.255.255.255", ip.substring(0, ip.lastIndexOf('.') + 1) + "255"})
+                    s.send(new DatagramPacket(magic, magic.length, InetAddress.getByName(to), 9));
+                runOnUiThread(() -> toast("Wake signal sent"));
+            } catch (Exception e) { runOnUiThread(() -> toast("Could not send. Join the laptop's Wi-Fi.")); }
+        }).start();
+    }
 
     @JavascriptInterface public String saved() {
         org.json.JSONArray list = devicesSaved(), names = new org.json.JSONArray();

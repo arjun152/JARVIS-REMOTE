@@ -20,5 +20,8 @@
     <service android:name=".LinkService" android:foregroundServiceType="connectedDevice|location" android:exported="false"/>
     <activity android:name=".ShareActivity" android:exported="false" android:theme="@android:style/Theme.Translucent.NoTitleBar"/>
     <service android:name=".ShareService" android:foregroundServiceType="mediaProjection" android:exported="false"/>
+    <service android:name=".NoteService" android:exported="true" android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+      <intent-filter><action android:name="android.service.notification.NotificationListenerService"/></intent-filter>
+    </service>
   </application>
 </manifest>
