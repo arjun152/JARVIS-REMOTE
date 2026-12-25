@@ -72,8 +72,8 @@ public class MainActivity extends Activity {
                 return true;
             }
         });
-        if (p.getString("host", "").isEmpty()) setup();
-        else setup();      // connect only when a laptop is tapped
+        if (launched) home();   // screen rebuilt: straight back to Home
+        else setup();           // fresh start: intro animation, then Home
         Updater.check(this);
     }
 
@@ -106,8 +106,37 @@ public class MainActivity extends Activity {
 
     /* the main interface: the connected laptop's, or the built-in copy when there is none */
     @JavascriptInterface public void home() {
-        runOnUiThread(() -> web.loadUrl(!live.isEmpty() && live.equals(p.getString("code", ""))
-                ? "http://" + p.getString("host", "") + "/" : OFFLINE));
+        runOnUiThread(() -> {
+            if (!live.isEmpty() && live.equals(p.getString("code", ""))) { web.loadUrl("http://" + p.getString("host", "") + "/"); return; }
+            web.loadUrl(OFFLINE);
+            reconnect();
+        });
+    }
+
+    /* quietly rejoin the last laptop if it is on this Wi-Fi; otherwise Home simply stays offline */
+    private void reconnect() {
+        String lan = p.getString("lan", ""), code = p.getString("code", "");
+        if (lan.isEmpty() || code.isEmpty()) return;
+        new Thread(() -> {
+            if (hello(lan, 2000) == null || rejected(lan, code)) return;
+            runOnUiThread(() -> {
+                if (!OFFLINE.equals(web.getUrl()) || !code.equals(p.getString("code", ""))) return;   // user moved on
+                p.edit().putString("host", lan).apply();
+                connect();
+            });
+        }).start();
+    }
+
+    /* coming back to JARVIS starts at Home, except after its own picker, scanner or link */
+    private boolean stepped;
+    @Override public void startActivityForResult(Intent i, int req, Bundle options) {
+        stepped = true;
+        super.startActivityForResult(i, req, options);
+    }
+    @Override protected void onRestart() {
+        super.onRestart();
+        if (!stepped && !p.getString("profile", "").isEmpty()) home();
+        stepped = false;
     }
 
     private boolean copying;

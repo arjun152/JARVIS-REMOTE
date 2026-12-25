@@ -1,3 +1,4 @@
 • Back now opens the main screen, even with no laptop connected
 • Remove and Connect now respond
 • Steadier Devices screen
+• JARVIS now always opens on Home

@@ -90,7 +90,7 @@ function mine(){const open=[...$('mine').children].map(e=>e.open);$('mine').text
 function found(host,d){if(near.has(host))return;near.set(host,d);n++;show1(d,host);mine();$('s').textContent=''}
 function done(){busy=false;if(!n&&!saved.length)$('s').textContent='No laptop found nearby'}
 /* the same opening animation as the laptop's page */
-const first=()=>me.name?connect():page('intro');
+const first=()=>!me.name?page('intro'):location.hash?connect():Android.home();
 function splash(){const sp=$('splash'),cv=sp.querySelector('canvas'),word=sp.querySelector('b'),d=devicePixelRatio||1,t0=performance.now();
  [...'JARVIS'].forEach((c,i)=>{const e=document.createElement('span');e.textContent=c;e.style.animationDelay=(900+i*70)+'ms';word.append(e)});
  sp.hidden=false;const w=cv.clientWidth,x2=cv.getContext('2d');cv.width=cv.height=w*d;x2.scale(d,d);const R=w*.34;
