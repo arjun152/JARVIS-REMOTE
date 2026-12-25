@@ -59,7 +59,9 @@ public class MainActivity extends Activity {
             @Override public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams f) {
                 if (files != null) files.onReceiveValue(null);
                 files = cb;
-                startActivityForResult(f.createIntent(), 2);
+                Intent pick = f.createIntent();
+                if (f.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE) pick.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+                startActivityForResult(pick, 2);
                 return true;
             }
         });
@@ -86,7 +88,7 @@ public class MainActivity extends Activity {
     }
 
     private void setup() { web.loadUrl(launched ? CONNECT + "#s" : CONNECT); launched = true; }
-    private boolean launched;
+    private static boolean launched;   // survives the screen being rebuilt, so the intro plays once
 
     private boolean copying;
 
@@ -224,7 +226,8 @@ public class MainActivity extends Activity {
         org.json.JSONArray old = devicesSaved(), list = new org.json.JSONArray();
         for (int i = 0; i < old.length(); i++) {
             JSONObject o = old.optJSONObject(i);
-            if (o != null && !o.optString("link").equals(device.optString("link"))) list.put(o);
+            if (o != null && !o.optString("link").equals(device.optString("link"))
+                    && !o.optString("lan").equals(device.optString("lan"))) list.put(o);   // one entry per laptop
         }
         p.edit().putString("devices", list.put(device).toString()).apply();
         select(device);
@@ -410,7 +413,13 @@ public class MainActivity extends Activity {
     @Override protected void onActivityResult(int req, int res, Intent data) {
         if (req == 4 && res == RESULT_OK && data != null) pair(data.getStringExtra("qr"));
         if (req == 2 && files != null) {
-            files.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(res, data));
+            Uri[] chosen = WebChromeClient.FileChooserParams.parseResult(res, data);
+            if (res == RESULT_OK && data != null && data.getClipData() != null) {   // several files picked
+                ClipData many = data.getClipData();
+                chosen = new Uri[many.getItemCount()];
+                for (int i = 0; i < chosen.length; i++) chosen[i] = many.getItemAt(i).getUri();
+            }
+            files.onReceiveValue(chosen);
             files = null;
         }
     }

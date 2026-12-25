@@ -31,15 +31,16 @@ public class Updater extends BroadcastReceiver {
                     JSONObject file = assets.getJSONObject(i);
                     if (!file.getString("name").equals("jarvis.apk")) continue;
                     String url = file.getString("browser_download_url");
-                    a.runOnUiThread(() -> offer(a, url));
+                    String notes = release.optString("body").trim();
+                    a.runOnUiThread(() -> offer(a, url, notes));
                 }
             } catch (Exception offline) { checked = false; /* try again next launch */ }
         }).start();
     }
 
-    private static void offer(Activity a, String url) {
+    private static void offer(Activity a, String url, String notes) {
         if (a.isFinishing() || a.isDestroyed()) return;
-        new AlertDialog.Builder(a).setTitle("Update available").setMessage("A new version of JARVIS is ready.")
+        new AlertDialog.Builder(a).setTitle("Update available").setMessage(notes.isEmpty() ? "A new version of JARVIS is ready." : "What’s new:\n\n" + notes)
                 .setNegativeButton("Later", null)
                 .setPositiveButton("Update", (d, w) -> {
                     if (!a.getPackageManager().canRequestPackageInstalls()) {

@@ -24,6 +24,17 @@ input{background:#151515;border:1px solid #222;border-radius:16px;padding:16px}i
 .face{background-clip:padding-box!important;background-origin:padding-box;background-repeat:no-repeat}
 #radar{position:relative;flex:none;width:min(80vw,320px);height:min(80vw,320px);margin:0 auto;border-radius:50%;background:radial-gradient(#fff5 1.2px,#0000 1.6px) 0 0/14px 14px;border:2px dotted #555}
 #radar .pin{position:absolute;width:auto;padding:0;transform:translate(-50%,-50%);font-size:12px;display:flex;flex-direction:column;align-items:center}#radar .face{width:56px;height:56px;background-color:#333;font:600 22px/56px sans-serif}#radar .x{color:#999;padding:2px 10px}
+#radar{overflow:visible;isolation:isolate}
+#radar:before,#radar:after{content:"";position:absolute;inset:0;border-radius:50%;pointer-events:none;z-index:-1}
+#radar:before{background:conic-gradient(#0000 0 270deg,#ffffff05 280deg,#ffffff45 359deg,#fff 360deg);animation:sweep 3s linear infinite}
+#radar:after{border:1.5px solid #fff8;animation:ping 3s cubic-bezier(.2,.6,.4,1) infinite;box-shadow:0 0 24px #fff3 inset}
+#radar i{position:absolute;inset:0;border-radius:50%;border:1px solid #fff2;pointer-events:none;z-index:-1}#radar i:nth-of-type(1){inset:17%}#radar i:nth-of-type(2){inset:34%}
+#radar i:nth-of-type(3){inset:calc(50% - 7px);background:#fff;border:0;animation:core 1.5s ease-in-out infinite alternate}
+#radar .pin{animation:appear .8s cubic-bezier(.34,1.5,.64,1) both,float 3.2s .8s ease-in-out infinite}
+#radar .pin .face{position:relative;box-shadow:0 0 0 0 #fff6;animation:halo 2.2s ease-out infinite}
+@keyframes sweep{to{rotate:360deg}}@keyframes ping{from{scale:.05;opacity:1}to{scale:1.12;opacity:0}}@keyframes core{to{scale:1.5;box-shadow:0 0 18px #fff}}
+@keyframes appear{from{opacity:0;scale:.2;filter:blur(8px)}}@keyframes float{50%{translate:0 -5px}}@keyframes halo{to{box-shadow:0 0 0 16px #fff0}}
+#hv{width:120px;height:120px;flex:none;font:600 44px/120px sans-serif}#hv.photo{background-size:cover}
 </style>
 
 <div id="splash" role="status" aria-label="Loading JARVIS" hidden><canvas></canvas><b></b><small>Your personal assistant</small><i></i></div>
@@ -35,7 +46,10 @@ input{background:#151515;border:1px solid #222;border-radius:16px;padding:16px}i
 <input id="nm" placeholder="Your name" maxlength="40"><input id="nick" placeholder="Nickname (optional)" maxlength="40"><div class="grow"></div>
 <button class="main" id="create" disabled>Continue</button><button class="link" onclick="Android.useLaptop()">Use my laptop account instead</button><button class="link" id="back">Back</button></section>
 
-<section id="connect" hidden><button class="link" style="text-align:left" onclick="account()">‹ Back</button><h1>Devices</h1><p>Tap your laptop to connect.</p><div id="radar"></div>
+<section id="home" class="c" hidden><div class="grow"></div><div id="hv" class="face"></div><h1 id="hi"></h1><p>No laptop connected.</p><div class="grow"></div>
+<button class="main" onclick="connect()">Connect a laptop</button><button class="link" onclick="account()">Edit profile</button></section>
+
+<section id="connect" hidden><button class="link" style="text-align:left" onclick="home()">‹ Back</button><h1>Devices</h1><p>Tap your laptop to connect.</p><div id="radar"></div>
 <button class="main" onclick="Android.qr()">Scan QR code</button><div id="m" style="display:contents"></div><p id="s"></p><div id="list" style="display:contents"></div>
 <div class="grow"></div><input id="a" placeholder="Or type the laptop address"><button class="soft" onclick="Android.open(a.value)">Connect</button>
 <button class="link" onclick="scan()">Search again</button></section>
@@ -44,7 +58,7 @@ input{background:#151515;border:1px solid #222;border-radius:16px;padding:16px}i
 <script>
 const $=id=>document.getElementById(id);
 let me={},n=0;try{me=JSON.parse(Android.profile())||{}}catch(e){}
-const page=id=>{['intro','account','connect'].forEach(i=>$(i).hidden=i!==id);scrollTo(0,0)};
+const page=id=>{['intro','account','connect','home'].forEach(i=>$(i).hidden=i!==id);scrollTo(0,0)};
 $('next').onclick=()=>account();
 
 /* every face on screen shares one clock */
@@ -55,6 +69,7 @@ function show(el,v,name){const f=faceOf(v);el.classList.remove('a','photo');el.s
  if(f)animate(el,f[1]);else if(/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=]+$/.test(v||'')){el.classList.add('photo');el.style.backgroundImage=`url(${v})`}else el.textContent=(name||'+')[0].toUpperCase()}
 function photo(v){me.photo=v;show($('pv'),v,$('nm').value.trim());[...$('faces').children].forEach((b,i)=>b.classList.toggle('sel',v==='face:'+i))}
 $('file').onchange=async()=>{const f=$('file').files[0];if(!f)return;const img=await createImageBitmap(f),s=Math.min(img.width,img.height),o=document.createElement('canvas');o.width=o.height=128;o.getContext('2d').drawImage(img,(img.width-s)/2,(img.height-s)/2,s,s,0,0,128,128);photo(o.toDataURL('image/jpeg',.75))};
+function home(){page('home');show($('hv'),me.photo||'face:0',me.name);$('hi').textContent=me.name?'Hi, '+me.name:'Welcome'}
 function account(){page('account');$('nm').value=me.name||'';$('nick').value=me.nickname||'';$('create').disabled=!me.name;photo(me.photo||'face:0')}
 $('nm').oninput=()=>{$('create').disabled=!$('nm').value.trim();if(!faceOf(me.photo))photo(me.photo)};
 $('back').onclick=()=>me.name?connect():page('intro');
@@ -62,14 +77,16 @@ $('create').onclick=()=>{me.name=$('nm').value.trim();me.nickname=$('nick').valu
 
 function row(name,sub,photoValue,go){const b=document.createElement('button'),f=document.createElement('span'),t=document.createElement('span'),s=document.createElement('small');
  b.className='row';f.className='face';show(f,photoValue,name);t.textContent=name;s.textContent=sub;t.append(s);b.append(f,t);b.onclick=go;return b}
-function scan(){n=0;$('list').textContent='';$('s').textContent='Looking for laptops on this Wi-Fi';Android.scanNearby()}
+const near=new Map();let busy=false;
+function scan(){if(busy)return;busy=true;near.clear();document.querySelectorAll('#radar .found').forEach(e=>e.remove());pins=saved.length;n=0;$('list').textContent='';$('s').textContent='Looking for laptops near you';Android.scanNearby()}
 let saved=[],pins=0;
 function pin(name,pic,go,i){const w=document.createElement('div'),f=document.createElement('span'),t=document.createElement('span'),a=pins++*2.2-1.2,r=pins>1?32:26;
  w.className='pin';w.style.left=50+r*Math.cos(a)+'%';w.style.top=50+r*Math.sin(a)+'%';f.className='face';show(f,pic,name);t.textContent=name;w.append(f,t);w.onclick=go;
- if(i!==undefined){const x=document.createElement('button');x.className='x';x.textContent='Remove';x.onclick=e=>{e.stopPropagation();Android.forget(i)};w.append(x);const z=document.createElement('button');z.className='x';z.textContent='Wake';z.onclick=e=>{e.stopPropagation();Android.wake(i)};w.append(z)}$('radar').append(w)}
-function connect(){page('connect');$('m').textContent='';$('radar').textContent='';pins=0;saved=JSON.parse(Android.saved());saved.forEach((n,i)=>pin(n,'',()=>Android.use(i),i));scan()}
-function found(host,d){n++;const name=d.name||'Laptop';if(!saved.includes(name))pin(name,d.photo,()=>Android.qr());$('s').textContent=''}
-function done(){if(!n&&!saved.length)$('s').textContent='No laptop found nearby'}
+ if(i!==undefined){const x=document.createElement('button');x.className='x';x.textContent='Remove';x.onclick=e=>{e.stopPropagation();Android.forget(i)};w.append(x);const z=document.createElement('button');z.className='x';z.textContent='Wake';z.onclick=e=>{e.stopPropagation();Android.wake(i)};w.append(z)}if(i===undefined)w.classList.add('found');$('radar').append(w)}
+function connect(){page('connect');$('m').textContent='';$('radar').innerHTML='<i></i><i></i><i></i>';pins=0;saved=JSON.parse(Android.saved());saved.forEach((n,i)=>pin(n,'',()=>Android.use(i),i));near.forEach(show1);scan()}
+function show1(d){const name=d.name||'Laptop';if(!saved.includes(name))pin(name,d.photo,()=>Android.qr())}
+function found(host,d){if(near.has(host))return;near.set(host,d);n++;show1(d);$('s').textContent=''}
+function done(){busy=false;if(!n&&!saved.length)$('s').textContent='No laptop found nearby'}
 /* the same opening animation as the laptop's page */
 const first=()=>me.name?connect():page('intro');
 function splash(){const sp=$('splash'),cv=sp.querySelector('canvas'),word=sp.querySelector('b'),d=devicePixelRatio||1,t0=performance.now();
