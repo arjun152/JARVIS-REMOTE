@@ -65,6 +65,7 @@ public class MainActivity extends Activity {
         });
         if (p.getString("host", "").isEmpty()) setup();
         else setup();      // connect only when a laptop is tapped
+        Updater.check(this);
     }
 
     private void connect() {

@@ -1,7 +1,17 @@
 plugins { id 'com.android.application' version '8.5.2' }
+def build = (System.getenv('BUILD_NUMBER') ?: '10') as int
 android {
     namespace 'com.jarvis.remote'
     compileSdk 34
-    defaultConfig { applicationId 'com.jarvis.remote'; minSdk 26; targetSdk 34; versionCode 10; versionName '1.9' }
+    defaultConfig { applicationId 'com.jarvis.remote'; minSdk 26; targetSdk 34; versionCode build; versionName "2.${build}" }
+    signingConfigs {
+        release {
+            storeFile file(System.getenv('KEYSTORE_FILE') ?: 'missing.jks')
+            storePassword System.getenv('KEYSTORE_PASSWORD')
+            keyAlias System.getenv('KEY_ALIAS')
+            keyPassword System.getenv('KEY_PASSWORD')
+        }
+    }
+    buildTypes { release { signingConfig signingConfigs.release } }
 }
 dependencies { implementation 'com.google.zxing:core:3.5.3' }
