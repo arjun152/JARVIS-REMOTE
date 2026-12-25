@@ -39,17 +39,14 @@ public class MainActivity extends Activity {
             }
             @Override public void onPageFinished(WebView v, String url) {
                 if (url.startsWith("file:")) return;
-                String me = p.getString("profile", "");
-                // hand the app's account to the page, so it does not ask for one again
-                if (!me.isEmpty()) v.evaluateJavascript("(function(m){if(localStorage.getItem('name')&&!localStorage.getItem('waiting'))return;"
-                        + "localStorage.removeItem('waiting');localStorage.removeItem('shared');"
-                        + "localStorage.setItem('profile',m);localStorage.setItem('name',JSON.parse(m).name);"
-                        + "localStorage.setItem('welcomed','1');localStorage.setItem('opened','1');location.reload()})("
-                        + JSONObject.quote(me) + ")", null);
-                // using the laptop's account: hold the page's own sign-up until that account arrives
-                else if (!p.getString("code", "").isEmpty()) v.evaluateJavascript("(function(){if(localStorage.getItem('name'))return;"
-                        + "localStorage.setItem('waiting','1');localStorage.setItem('shared','1');localStorage.setItem('name','there');"
-                        + "localStorage.setItem('welcomed','1');localStorage.setItem('opened','1');location.reload()})()", null);
+                // give the page this phone's pairing key and account, so it asks for neither a passcode nor a sign-up
+                v.evaluateJavascript("(function(c,m){var s=localStorage,r=false;"
+                        + "if(c&&s.getItem('code')!==c){s.setItem('code',c);r=true}"
+                        + "if(m&&(!s.getItem('name')||s.getItem('waiting'))){s.removeItem('waiting');s.removeItem('shared');"
+                        + "s.setItem('profile',m);s.setItem('name',JSON.parse(m).name);r=true}"
+                        + "else if(!m&&c&&!s.getItem('name')){s.setItem('waiting','1');s.setItem('shared','1');s.setItem('name','there');r=true}"
+                        + "if(r){s.setItem('welcomed','1');s.setItem('opened','1');location.reload()}})("
+                        + JSONObject.quote(p.getString("code", "")) + "," + JSONObject.quote(p.getString("profile", "")) + ")", null);
             }
             @Override public void onReceivedHttpError(WebView v, WebResourceRequest r, WebResourceResponse e) {
                 if (r.isForMainFrame()) setup();
