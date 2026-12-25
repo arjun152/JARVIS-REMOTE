@@ -40,13 +40,16 @@ public class MainActivity extends Activity {
             @Override public void onPageFinished(WebView v, String url) {
                 if (url.startsWith("file:")) return;
                 String me = p.getString("profile", "");
-                // hand the account made in the app to the page once, so it does not ask again
-                if (!me.isEmpty()) v.evaluateJavascript("(function(m){if(localStorage.getItem('name'))return;"
+                // hand the app's account to the page, so it does not ask for one again
+                if (!me.isEmpty()) v.evaluateJavascript("(function(m){if(localStorage.getItem('name')&&!localStorage.getItem('waiting'))return;"
+                        + "localStorage.removeItem('waiting');localStorage.removeItem('shared');"
                         + "localStorage.setItem('profile',m);localStorage.setItem('name',JSON.parse(m).name);"
                         + "localStorage.setItem('welcomed','1');localStorage.setItem('opened','1');location.reload()})("
                         + JSONObject.quote(me) + ")", null);
-                v.evaluateJavascript("var c=document.getElementById('code');if(c&&" + JSONObject.quote(p.getString("code", ""))
-                        + ")c.value=" + JSONObject.quote(p.getString("code", "")), null);
+                // using the laptop's account: hold the page's own sign-up until that account arrives
+                else if (!p.getString("code", "").isEmpty()) v.evaluateJavascript("(function(){if(localStorage.getItem('name'))return;"
+                        + "localStorage.setItem('waiting','1');localStorage.setItem('shared','1');localStorage.setItem('name','there');"
+                        + "localStorage.setItem('welcomed','1');localStorage.setItem('opened','1');location.reload()})()", null);
             }
             @Override public void onReceivedHttpError(WebView v, WebResourceRequest r, WebResourceResponse e) {
                 if (r.isForMainFrame()) setup();
@@ -63,8 +66,6 @@ public class MainActivity extends Activity {
                 return true;
             }
         });
-        if (Build.VERSION.SDK_INT >= 33)
-            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 3);
         if (p.getString("host", "").isEmpty()) setup();
         else if (p.getString("lan", "").isEmpty()) connect();
         else try {      // the laptop's address may have changed since last time
@@ -73,6 +74,9 @@ public class MainActivity extends Activity {
     }
 
     private void connect() {
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED)
+            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 3);
+        if (p.getString("profile", "").isEmpty() && !p.getString("code", "").isEmpty()) copyAccount();
         Proxy.start(this);
         web.loadUrl("http://" + p.getString("host", "") + "/");
         startForegroundService(new Intent(this, LinkService.class));
@@ -84,6 +88,34 @@ public class MainActivity extends Activity {
     }
 
     private void setup() { web.loadUrl(CONNECT); }
+
+    private boolean copying;
+
+    /* the laptop only shares its account after it has accepted this phone, so keep asking for a while */
+    private void copyAccount() {
+        if (copying) return;
+        copying = true;
+        new Thread(() -> {
+            for (int i = 0; i < 90 && p.getString("profile", "").isEmpty(); i++) {
+                try {
+                    HttpURLConnection c = (HttpURLConnection) new URL("http://" + p.getString("host", "") + "/me").openConnection();
+                    c.setConnectTimeout(5000);
+                    c.setReadTimeout(30000);
+                    c.setDoOutput(true);
+                    c.setRequestProperty("Content-Type", "application/json");
+                    c.setRequestProperty("X-Code", p.getString("code", ""));
+                    c.getOutputStream().write("{}".getBytes("UTF-8"));
+                    JSONObject who = new JSONObject(read(c.getInputStream()));
+                    if (!who.optString("name").isEmpty()) {
+                        p.edit().putString("profile", who.toString()).apply();
+                        runOnUiThread(() -> web.reload());
+                    }
+                } catch (Exception notYet) { /* waiting for Accept on the laptop */ }
+                SystemClock.sleep(2000);
+            }
+            copying = false;
+        }).start();
+    }
 
     private void toast(String text) { Toast.makeText(this, text, Toast.LENGTH_LONG).show(); }
 
@@ -192,6 +224,11 @@ public class MainActivity extends Activity {
     @JavascriptInterface public String profile() { return p.getString("profile", ""); }
 
     @JavascriptInterface public void saveProfile(String json) { p.edit().putString("profile", json).apply(); }
+
+    @JavascriptInterface public void useLaptop() {
+        p.edit().remove("profile").apply();
+        runOnUiThread(this::scan);
+    }
 
     @JavascriptInterface public void qr() { runOnUiThread(this::scan); }
 
