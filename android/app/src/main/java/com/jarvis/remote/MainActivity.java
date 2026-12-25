@@ -268,7 +268,7 @@ public class MainActivity extends Activity {
     @JavascriptInterface public void qr() { runOnUiThread(this::scan); }
 
     @JavascriptInterface public void notifyAccess() {
-        runOnUiThread(() -> startActivity(new Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS")));
+        runOnUiThread(() -> toast("Phone notifications are not available in this version"));
     }
 
     @JavascriptInterface public void clipSync() {
