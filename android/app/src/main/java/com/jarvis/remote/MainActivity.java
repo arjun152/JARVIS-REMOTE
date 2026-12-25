@@ -17,12 +17,17 @@ public class MainActivity extends Activity {
     private WebView web;
     private SharedPreferences p;
     private ValueCallback<Uri[]> files;
+    private static final String OFFLINE = "file:///android_asset/app.html";
+    private static String live = "";   // pairing code of the laptop whose screen actually loaded
+    private boolean failed;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         p = getSharedPreferences("jarvis", 0);
         web = new WebView(this);
         web.setFitsSystemWindows(true);
+        web.setOverScrollMode(android.view.View.OVER_SCROLL_NEVER);
+        web.setHorizontalScrollBarEnabled(false);
         FrameLayout root = new FrameLayout(this);
         root.addView(web);
         setContentView(root);
@@ -38,7 +43,8 @@ public class MainActivity extends Activity {
                 return true;
             }
             @Override public void onPageFinished(WebView v, String url) {
-                if (url.startsWith("file:")) return;
+                if (url.startsWith("file:") || failed) return;
+                live = p.getString("code", "");
                 // give the page this phone's pairing key and account, so it asks for neither a passcode nor a sign-up
                 v.evaluateJavascript("(function(c,m){var s=localStorage,r=false;"
                         + "if(c&&s.getItem('code')!==c){s.setItem('code',c);r=true}"
@@ -48,11 +54,12 @@ public class MainActivity extends Activity {
                         + "if(r){s.setItem('welcomed','1');s.setItem('opened','1');location.reload()}})("
                         + JSONObject.quote(p.getString("code", "")) + "," + JSONObject.quote(p.getString("profile", "")) + ")", null);
             }
+            @Override public void onPageStarted(WebView v, String url, android.graphics.Bitmap icon) { failed = false; }
             @Override public void onReceivedHttpError(WebView v, WebResourceRequest r, WebResourceResponse e) {
-                if (r.isForMainFrame()) setup();
+                if (r.isForMainFrame()) unreachable();
             }
             @Override public void onReceivedError(WebView v, WebResourceRequest r, WebResourceError e) {
-                if (r.isForMainFrame()) setup();
+                if (r.isForMainFrame()) unreachable();
             }
         });
         web.setWebChromeClient(new WebChromeClient() {
@@ -87,8 +94,21 @@ public class MainActivity extends Activity {
         catch (org.json.JSONException e) { return new org.json.JSONArray(); }
     }
 
-    private void setup() { web.loadUrl(launched ? CONNECT + "#s" : CONNECT); launched = true; }
+    private void setup() { web.loadUrl(launched ? CONNECT + "#again" : CONNECT); launched = true; }
     private static boolean launched;   // survives the screen being rebuilt, so the intro plays once
+
+    private void unreachable() {
+        failed = true;
+        live = "";
+        toast("Laptop not reachable");
+        setup();
+    }
+
+    /* the main interface: the connected laptop's, or the built-in copy when there is none */
+    @JavascriptInterface public void home() {
+        runOnUiThread(() -> web.loadUrl(!live.isEmpty() && live.equals(p.getString("code", ""))
+                ? "http://" + p.getString("host", "") + "/" : OFFLINE));
+    }
 
     private boolean copying;
 
@@ -123,9 +143,10 @@ public class MainActivity extends Activity {
     /* use the laptop directly on the same Wi-Fi, and the relay when it is out of reach */
     private void select(JSONObject device) {
         if (device == null) return;
+        toast("Connecting…");
         String lan = device.optString("lan"), link = device.optString("link");
         new Thread(() -> {
-            boolean near = !lan.isEmpty() && hello(lan, 1500) != null;
+            boolean near = !lan.isEmpty() && hello(lan, 3000) != null;
             if (near && rejected(lan, device.optString("code"))) {
                 runOnUiThread(() -> { drop(device.optString("code")); toast("Removed on the laptop. Press F8 and scan to pair again."); scan(); });
                 return;
@@ -156,6 +177,7 @@ public class MainActivity extends Activity {
         for (int i = 0; i < old.length(); i++)
             if (!old.optJSONObject(i).optString("code").equals(code)) list.put(old.optJSONObject(i));
         p.edit().putString("devices", list.toString()).apply();
+        if (live.equals(code)) live = "";
         if (p.getString("code", "").equals(code)) {
             stopService(new Intent(this, LinkService.class));
             p.edit().remove("code").remove("host").remove("lan").remove("link").apply();
@@ -166,7 +188,8 @@ public class MainActivity extends Activity {
         runOnUiThread(() -> {
             JSONObject d = devicesSaved().optJSONObject(index);
             if (d != null) drop(d.optString("code"));
-            setup();
+            web.evaluateJavascript("connect()", null);   // reloading the same address would not redraw the page
+            toast("Removed");
         });
     }
 
@@ -329,7 +352,8 @@ public class MainActivity extends Activity {
 
     @JavascriptInterface public String saved() {
         org.json.JSONArray list = devicesSaved(), names = new org.json.JSONArray();   // only name and address go to the page
-        for (int i = 0; i < list.length(); i++) try { names.put(new JSONObject().put("name", list.optJSONObject(i).optString("name")).put("lan", list.optJSONObject(i).optString("lan"))); }
+        for (int i = 0; i < list.length(); i++) try { names.put(new JSONObject().put("name", list.optJSONObject(i).optString("name")).put("lan", list.optJSONObject(i).optString("lan"))
+                .put("on", !live.isEmpty() && live.equals(list.optJSONObject(i).optString("code")))); }
             catch (org.json.JSONException ignored) { }
         return names.toString();
     }
@@ -371,7 +395,11 @@ public class MainActivity extends Activity {
     }
 
     @Override public void onBackPressed() {
-        if (String.valueOf(web.getUrl()).startsWith(CONNECT)) { super.onBackPressed(); return; }
+        if (String.valueOf(web.getUrl()).startsWith(CONNECT)) {
+            web.evaluateJavascript("!document.getElementById('connect').hidden",
+                    devices -> { if ("true".equals(devices)) home(); else finish(); });
+            return;
+        }
         web.evaluateJavascript("(function(){var h=document.getElementById('home');if(h&&!h.classList.contains('show')){document.querySelector('nav [data-tab=home]').click();return 1}return 0})()",
                 moved -> { if (!"1".equals(moved)) finish(); });
     }

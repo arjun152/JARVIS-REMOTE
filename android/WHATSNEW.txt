@@ -1,3 +1,3 @@
-• Paired laptops listed below Scan QR, with Connect, Wake and Remove
-• Update progress screen
-• Fewer install prompts on Android 12 and newer
+• Back now opens the main screen, even with no laptop connected
+• Remove and Connect now respond
+• Steadier Devices screen

@@ -1,8 +1,8 @@
 <!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
 *{box-sizing:border-box}[hidden]{display:none!important}
-body{margin:0;background:#000;color:#f5f5f5;font-family:sans-serif}
-section{min-height:100vh;display:flex;flex-direction:column;padding:28px 24px;gap:12px;animation:in .4s cubic-bezier(.2,.8,.2,1)}
+html,body{height:100%;overflow:hidden;overscroll-behavior:none;touch-action:pan-y}body{margin:0;background:#000;color:#f5f5f5;font-family:sans-serif}
+section{height:100vh;overflow:hidden auto;overscroll-behavior:none;display:flex;flex-direction:column;padding:28px 24px;gap:12px;animation:in .4s cubic-bezier(.2,.8,.2,1)}
 @keyframes in{from{opacity:0;transform:translateY(16px)}}
 h1{font-size:30px;margin:0;letter-spacing:-.5px}p{color:#999;margin:0;line-height:1.55;font-size:15px}.c{text-align:center;align-items:center}
 .grow{flex:1}button,input{font:inherit;color:inherit;width:100%;flex:none}
@@ -22,7 +22,7 @@ input{background:#151515;border:1px solid #222;border-radius:16px;padding:16px}i
 #globe{width:min(80vw,320px);height:min(80vw,320px)}
 #faces{display:grid!important;grid-template-columns:repeat(4,64px);justify-content:space-between;row-gap:14px;overflow:visible!important}
 .face{background-clip:padding-box!important;background-origin:padding-box;background-repeat:no-repeat}
-#radar{position:relative;flex:none;width:min(80vw,320px);height:min(80vw,320px);margin:0 auto;border-radius:50%;background:radial-gradient(#fff5 1.2px,#0000 1.6px) 0 0/14px 14px;border:2px dotted #555}
+#radar{position:relative;flex:none;width:min(78vw,320px,42vh);height:min(78vw,320px,42vh);margin:0 auto;border-radius:50%;background:radial-gradient(#fff5 1.2px,#0000 1.6px) 0 0/14px 14px;border:2px dotted #555}
 #radar .pin{position:absolute;width:auto;padding:0;transform:translate(-50%,-50%);font-size:12px;display:flex;flex-direction:column;align-items:center}#radar .face{width:56px;height:56px;background-color:#333;font:600 22px/56px sans-serif}#radar .x{color:#999;padding:2px 10px}
 #radar{overflow:visible;isolation:isolate}
 #radar:before,#radar:after{content:"";position:absolute;inset:0;border-radius:50%;pointer-events:none;z-index:-1}
@@ -32,7 +32,7 @@ input{background:#151515;border:1px solid #222;border-radius:16px;padding:16px}i
 #radar i:nth-of-type(3){inset:calc(50% - 7px);background:#fff;border:0;animation:core 1.5s ease-in-out infinite alternate}
 #radar .pin{animation:appear .8s cubic-bezier(.34,1.5,.64,1) both,float 3.2s .8s ease-in-out infinite}
 #radar .pin .face{position:relative;box-shadow:0 0 0 0 #fff6;animation:halo 2.2s ease-out infinite}
-@keyframes sweep{to{rotate:360deg}}@keyframes ping{from{scale:.05;opacity:1}to{scale:1.12;opacity:0}}@keyframes core{to{scale:1.5;box-shadow:0 0 18px #fff}}
+@keyframes sweep{to{rotate:360deg}}@keyframes ping{from{scale:.05;opacity:1}to{scale:1;opacity:0}}@keyframes core{to{scale:1.5;box-shadow:0 0 18px #fff}}
 @keyframes appear{from{opacity:0;scale:.2;filter:blur(8px)}}@keyframes float{50%{translate:0 -5px}}@keyframes halo{to{box-shadow:0 0 0 16px #fff0}}
 #hv{width:120px;height:120px;flex:none;font:600 44px/120px sans-serif}#hv.photo{background-size:cover}
 #mine details{background:#151515;border-radius:16px;flex:none}#mine summary{display:flex;align-items:center;gap:14px;padding:12px 16px;list-style:none}#mine summary .face{width:44px;height:44px;flex:none;text-align:center;font:600 20px/44px sans-serif;background-color:#2a2a2a}#mine summary .face.photo{background-size:cover}#mine summary span:last-child{margin-left:auto;color:#999}#mine details button{text-align:left;padding:12px 16px}
@@ -47,10 +47,7 @@ input{background:#151515;border:1px solid #222;border-radius:16px;padding:16px}i
 <input id="nm" placeholder="Your name" maxlength="40"><input id="nick" placeholder="Nickname (optional)" maxlength="40"><div class="grow"></div>
 <button class="main" id="create" disabled>Continue</button><button class="link" onclick="Android.useLaptop()">Use my laptop account instead</button><button class="link" id="back">Back</button></section>
 
-<section id="home" class="c" hidden><div class="grow"></div><div id="hv" class="face"></div><h1 id="hi"></h1><p>No laptop connected.</p><div class="grow"></div>
-<button class="main" onclick="connect()">Connect a laptop</button><button class="link" onclick="account()">Edit profile</button></section>
-
-<section id="connect" hidden><button class="link" style="text-align:left" onclick="home()">‹ Back</button><h1>Devices</h1><p>Tap your laptop to connect.</p><div id="radar"></div>
+<section id="connect" hidden><button class="link" style="text-align:left" onclick="Android.home()">‹ Back</button><h1>Devices</h1><p>Tap your laptop to connect.</p><div id="radar"></div>
 <button class="main" onclick="Android.qr()">Scan QR code</button><div id="mine" style="display:contents"></div><div id="m" style="display:contents"></div><p id="s"></p><div id="list" style="display:contents"></div>
 <div class="grow"></div><input id="a" placeholder="Or type the laptop address"><button class="soft" onclick="Android.open(a.value)">Connect</button>
 <button class="link" onclick="scan()">Search again</button></section>
@@ -59,7 +56,7 @@ input{background:#151515;border:1px solid #222;border-radius:16px;padding:16px}i
 <script>
 const $=id=>document.getElementById(id);
 let me={},n=0;try{me=JSON.parse(Android.profile())||{}}catch(e){}
-const page=id=>{['intro','account','connect','home'].forEach(i=>$(i).hidden=i!==id);scrollTo(0,0)};
+const page=id=>{['intro','account','connect'].forEach(i=>$(i).hidden=i!==id);scrollTo(0,0)};
 $('next').onclick=()=>account();
 
 /* every face on screen shares one clock */
@@ -70,7 +67,6 @@ function show(el,v,name){const f=faceOf(v);el.classList.remove('a','photo');el.s
  if(f)animate(el,f[1]);else if(/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=]+$/.test(v||'')){el.classList.add('photo');el.style.backgroundImage=`url(${v})`}else el.textContent=(name||'+')[0].toUpperCase()}
 function photo(v){me.photo=v;show($('pv'),v,$('nm').value.trim());[...$('faces').children].forEach((b,i)=>b.classList.toggle('sel',v==='face:'+i))}
 $('file').onchange=async()=>{const f=$('file').files[0];if(!f)return;const img=await createImageBitmap(f),s=Math.min(img.width,img.height),o=document.createElement('canvas');o.width=o.height=128;o.getContext('2d').drawImage(img,(img.width-s)/2,(img.height-s)/2,s,s,0,0,128,128);photo(o.toDataURL('image/jpeg',.75))};
-function home(){page('home');show($('hv'),me.photo||'face:0',me.name);$('hi').textContent=me.name?'Hi, '+me.name:'Welcome'}
 function account(){page('account');$('nm').value=me.name||'';$('nick').value=me.nickname||'';$('create').disabled=!me.name;photo(me.photo||'face:0')}
 $('nm').oninput=()=>{$('create').disabled=!$('nm').value.trim();if(!faceOf(me.photo))photo(me.photo)};
 $('back').onclick=()=>me.name?connect():page('intro');
@@ -85,11 +81,11 @@ function pin(name,pic,go,i){const w=document.createElement('div'),f=document.cre
  w.className='pin';w.style.left=50+r*Math.cos(a)+'%';w.style.top=50+r*Math.sin(a)+'%';f.className='face';show(f,pic,name);t.textContent=name;w.append(f,t);w.onclick=go;
  if(i!==undefined){const x=document.createElement('button');x.className='x';x.textContent='Remove';x.onclick=e=>{e.stopPropagation();Android.forget(i)};w.append(x);const z=document.createElement('button');z.className='x';z.textContent='Wake';z.onclick=e=>{e.stopPropagation();Android.wake(i)};w.append(z)}if(i===undefined)w.classList.add('found');$('radar').append(w)}
 function connect(){page('connect');$('m').textContent='';$('radar').innerHTML='<i></i><i></i><i></i>';pins=0;saved=JSON.parse(Android.saved());near.forEach(show1);mine();scan()}
-function show1(d,host){const i=saved.findIndex(s=>s.lan===host);pin(d.name||'Laptop',d.photo,()=>i<0?Android.qr():Android.use(i))}
+function show1(d,host){const i=saved.findIndex(s=>s.lan===host);pin(d.name||'Laptop',d.photo,()=>i<0?Android.qr():saved[i].on?Android.home():Android.use(i))}
 /* paired laptops, each with a drop-down; the account name and face replace the laptop's name when it is found */
 function mine(){const open=[...$('mine').children].map(e=>e.open);$('mine').textContent='';saved.forEach((s,i)=>{const d=near.get(s.lan)||{},name=d.name||s.name,box=document.createElement('details'),head=document.createElement('summary'),f=document.createElement('span'),t=document.createElement('span'),a=document.createElement('span');
- f.className='face';show(f,d.photo,name);t.textContent=name;a.textContent='▾';head.append(f,t,a);box.append(head);
- for(const[label,go]of[['Connect',()=>Android.use(i)],['Wake',()=>Android.wake(i)],['Remove',()=>Android.forget(i)]]){const b=document.createElement('button');b.textContent=label;b.onclick=go;box.append(b)}
+ f.className='face';show(f,d.photo,name);t.textContent=name;a.textContent=(s.on?'Connected ':'')+'▾';head.append(f,t,a);box.append(head);
+ for(const[label,go]of[s.on?['Open',()=>Android.home()]:['Connect',()=>Android.use(i)],['Wake',()=>Android.wake(i)],['Remove',()=>Android.forget(i)]]){const b=document.createElement('button');b.textContent=label;b.onclick=go;box.append(b)}
  box.open=!!open[i];$('mine').append(box)})}
 function found(host,d){if(near.has(host))return;near.set(host,d);n++;show1(d,host);mine();$('s').textContent=''}
 function done(){busy=false;if(!n&&!saved.length)$('s').textContent='No laptop found nearby'}
