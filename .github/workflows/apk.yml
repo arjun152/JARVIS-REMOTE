@@ -30,4 +30,6 @@ jobs:
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "v$BUILD_NUMBER" jarvis.apk --target "$GITHUB_SHA" --title "JARVIS 2.$BUILD_NUMBER" --notes "App update" --latest
+        run: |
+          [ -f android/WHATSNEW.txt ] || echo "Bug fixes and improvements" > android/WHATSNEW.txt
+          gh release create "v$BUILD_NUMBER" jarvis.apk --target "$GITHUB_SHA" --title "JARVIS 2.$BUILD_NUMBER" --notes-file android/WHATSNEW.txt --latest
