@@ -39,6 +39,12 @@ public class MainActivity extends Activity {
             }
             @Override public void onPageFinished(WebView v, String url) {
                 if (url.startsWith("file:")) return;
+                String me = p.getString("profile", "");
+                // hand the account made in the app to the page once, so it does not ask again
+                if (!me.isEmpty()) v.evaluateJavascript("(function(m){if(localStorage.getItem('name'))return;"
+                        + "localStorage.setItem('profile',m);localStorage.setItem('name',JSON.parse(m).name);"
+                        + "localStorage.setItem('welcomed','1');localStorage.setItem('opened','1');location.reload()})("
+                        + JSONObject.quote(me) + ")", null);
                 v.evaluateJavascript("var c=document.getElementById('code');if(c&&" + JSONObject.quote(p.getString("code", ""))
                         + ")c.value=" + JSONObject.quote(p.getString("code", "")), null);
             }
@@ -95,19 +101,16 @@ public class MainActivity extends Activity {
         }).start();
     }
 
-    private void scan() {
-        com.google.mlkit.vision.codescanner.GmsBarcodeScanning.getClient(this).startScan()
-                .addOnSuccessListener(result -> pair(result.getRawValue()))
-                .addOnFailureListener(e -> toast("Scan failed: " + e.getMessage()));
-    }
+    private void scan() { startActivityForResult(new Intent(this, ScanActivity.class), 4); }
 
     /* the laptop's QR holds its address and a one-time key, which is traded for this phone's own key */
     private void pair(String text) {
-        final String lan, once;
+        final String lan, once, far;
         try {
             JSONObject q = new JSONObject(text);
             lan = q.getString("host") + ":" + q.getInt("port");
             once = q.getString("token");
+            far = q.optString("link");
             if (!lan.matches("[0-9.]+:\\d{2,5}")) throw new org.json.JSONException("host");
         } catch (org.json.JSONException e) {
             toast("That is not a JARVIS pairing code");
@@ -118,23 +121,36 @@ public class MainActivity extends Activity {
         final String id = saved.isEmpty() ? "app-" + java.util.UUID.randomUUID().toString().substring(0, 12) : saved;
         p.edit().putString("id", id).apply();
         new Thread(() -> {
+            String before = p.getString("link", "");
             try {
-                HttpURLConnection c = (HttpURLConnection) new URL("http://" + lan + "/pair").openConnection();
-                c.setConnectTimeout(5000);
-                c.setReadTimeout(5000);
-                c.setDoOutput(true);
-                c.setRequestProperty("Content-Type", "application/json");
-                c.setRequestProperty("X-Code", once);
-                c.getOutputStream().write(new JSONObject().put("id", id).put("name", Build.MODEL).put("os", "Android")
-                        .toString().getBytes("UTF-8"));
-                JSONObject r = new JSONObject(read(c.getInputStream()));
+                JSONObject r;
+                if (hello(lan, 2500) != null) r = askToPair("http://" + lan, once, id);
+                else {                                   // different network: go through the relay
+                    if (!far.matches("https://.+#[0-9a-f]{64}")) throw new IOException("no relay");
+                    p.edit().putString("link", far).commit();
+                    Proxy.start(this);
+                    r = askToPair("http://" + Proxy.HOST, once, id);
+                }
                 JSONObject device = new JSONObject().put("name", r.getString("name")).put("link", r.getString("link"))
                         .put("code", r.getString("token")).put("lan", lan);
                 runOnUiThread(() -> remember(device));
             } catch (Exception e) {
-                runOnUiThread(() -> toast("Could not pair. Join the same Wi-Fi, reopen Phone link for a new code and scan again."));
+                p.edit().putString("link", before).apply();
+                runOnUiThread(() -> toast("Could not pair. Check that the laptop is online with JARVIS open, then scan a new code."));
             }
         }).start();
+    }
+
+    private JSONObject askToPair(String base, String once, String id) throws Exception {
+        HttpURLConnection c = (HttpURLConnection) new URL(base + "/pair").openConnection();
+        c.setConnectTimeout(10000);
+        c.setReadTimeout(40000);
+        c.setDoOutput(true);
+        c.setRequestProperty("Content-Type", "application/json");
+        c.setRequestProperty("X-Code", once);
+        c.getOutputStream().write(new JSONObject().put("id", id).put("name", Build.MODEL).put("os", "Android")
+                .toString().getBytes("UTF-8"));
+        return new JSONObject(read(c.getInputStream()));
     }
 
     private void remember(JSONObject device) {
@@ -172,6 +188,10 @@ public class MainActivity extends Activity {
     private void js(String script) { runOnUiThread(() -> web.evaluateJavascript(script, null)); }
 
     @JavascriptInterface public void devices() { runOnUiThread(this::setup); }
+
+    @JavascriptInterface public String profile() { return p.getString("profile", ""); }
+
+    @JavascriptInterface public void saveProfile(String json) { p.edit().putString("profile", json).apply(); }
 
     @JavascriptInterface public void qr() { runOnUiThread(this::scan); }
 
@@ -235,6 +255,7 @@ public class MainActivity extends Activity {
     }
 
     @Override protected void onActivityResult(int req, int res, Intent data) {
+        if (req == 4 && res == RESULT_OK && data != null) pair(data.getStringExtra("qr"));
         if (req == 1 && res == RESULT_OK && data != null)
             web.evaluateJavascript("window.heard(" + JSONObject.quote(
                     data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS).get(0)) + ")", null);

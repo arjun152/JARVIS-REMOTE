@@ -4,11 +4,14 @@
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE"/>
   <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE"/>
+  <uses-permission android:name="android.permission.CAMERA"/>
+  <uses-feature android:name="android.hardware.camera" android:required="false"/>
   <application android:label="JARVIS" android:icon="@drawable/icon" android:usesCleartextTraffic="true"
       android:allowBackup="false" android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
     <activity android:name=".MainActivity" android:exported="true" android:configChanges="orientation|screenSize|uiMode">
       <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
     </activity>
+    <activity android:name=".ScanActivity" android:screenOrientation="portrait" android:exported="false"/>
     <service android:name=".LinkService" android:foregroundServiceType="connectedDevice" android:exported="false"/>
   </application>
 </manifest>

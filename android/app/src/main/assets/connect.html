@@ -1,20 +1,61 @@
 <!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<style>body{margin:0;padding:24px;background:#000;color:#f2f2f2;font-family:sans-serif;text-align:center}
-#r{position:relative;width:100%;max-width:340px;aspect-ratio:1;margin:12px auto;border-radius:50%;background:repeating-radial-gradient(circle,#0000 0 34px,#333 35px 36px);overflow:hidden}
-#r:before{content:"";position:absolute;inset:0;border-radius:50%;background:conic-gradient(#fff5,#0000 80deg);animation:s 3s linear infinite}@keyframes s{to{transform:rotate(1turn)}}
-.d{position:absolute;transform:translate(-50%,-50%);background:none;border:0;color:inherit;font-size:13px;width:90px}
-.d i{display:block;width:60px;height:60px;margin:0 auto 4px;border-radius:50%;background:#eee center/cover;color:#111;font:600 24px/60px sans-serif;border:2px solid #fff}
-input,.b{box-sizing:border-box;width:100%;max-width:340px;padding:14px;margin:6px 0;border-radius:99px;border:1px solid #555;background:none;color:inherit;font-size:16px}</style>
-<h2>Connect your laptop</h2><button class="b" style="background:#f2f2f2;color:#111;font-weight:700" onclick="Android.qr()">Scan QR code</button><div id="m"></div><p id="s">Searching your Wi-Fi…</p><div id="r"></div>
-<button class="b" onclick="scan()">Scan again</button><input id="a" placeholder="Or type address, e.g. 192.168.1.5"><button class="b" onclick="Android.open(a.value)">Connect</button>
-<script>const spots=[[68,30],[30,66],[68,72],[30,30],[50,14],[50,86]];let n=0;
-function scan(){n=0;r.textContent='';s.textContent='Searching your Wi-Fi…';Android.scanNearby()}
+<style>
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:#000;color:#f2f2f2;font-family:sans-serif;text-align:center}
+section{min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:32px 24px;gap:12px;animation:in .35s ease}
+@keyframes in{from{opacity:0;transform:translateY(14px)}}
+h1{font-size:28px;margin:8px 0}p{color:#aaa;margin:4px 0;line-height:1.5;max-width:320px}
+button,input{width:100%;max-width:340px;padding:15px;border-radius:99px;border:1px solid #444;background:none;color:inherit;font-size:16px;flex:none}
+button{transition:transform .12s}button:active{transform:scale(.97)}.main{background:#f2f2f2;color:#000;font-weight:700}.main:disabled{opacity:.35}
+.grow{flex:1}.dots{display:flex;gap:8px}.dots i{width:8px;height:8px;border-radius:9px;background:#444;transition:.3s}.dots i.on{width:22px;background:#fff}
+#art{width:220px;height:220px}
+#pv{width:96px;height:96px;border-radius:50%;border:2px solid #fff;background:#181818 center/cover;font:600 36px/92px sans-serif;flex:none}
+#faces{display:grid;grid-template-columns:repeat(5,52px);gap:10px}#faces button{width:52px;height:52px;padding:0;background-size:1000% 600%;background-position:0 0}#faces .sel{border:3px solid #fff}
+#r{position:relative;width:100%;max-width:340px;aspect-ratio:1;flex:none}#r canvas{width:100%;height:100%}
+.d{position:absolute;transform:translate(-50%,-50%);width:96px;padding:0;border:0;font-size:13px}.d i{display:block;width:60px;height:60px;margin:0 auto 4px;border-radius:50%;background:#eee center/cover;color:#111;font:600 24px/56px sans-serif;border:2px solid #fff}
+</style>
+
+<section id="intro" hidden><div class="grow"></div><canvas id="art" width="440" height="440"></canvas>
+<h1></h1><p></p><div class="dots"><i></i><i></i><i></i></div><div class="grow"></div><button class="main" id="next">Next</button></section>
+
+<section id="account" hidden><h1>Create your account</h1><p>Your name and picture are shown on the laptop you pair with.</p>
+<div id="pv">+</div><div id="faces"></div><button onclick="file.click()">Upload a photo</button><input type="file" id="file" accept="image/*" hidden>
+<input id="nm" placeholder="Your name" maxlength="40"><input id="nick" placeholder="Nickname (optional)" maxlength="40">
+<button class="main" id="create" disabled>Create account</button></section>
+
+<section id="radar" hidden><h1>Connect your laptop</h1><p id="s"></p><div id="r"><canvas width="680" height="680"></canvas><div id="blips"></div></div>
+<button class="main" onclick="Android.qr()">Scan QR code</button><div id="m" style="display:contents"></div><button onclick="scan()">Search again</button>
+<input id="a" placeholder="Or type the laptop address"><button onclick="Android.open(a.value)">Connect</button><button id="edit">Edit account</button></section>
+
+<script>
+const $=id=>document.getElementById(id),slides=[['Meet JARVIS','Control your laptop from your phone: apps, sound, files and more.'],['See your screen','View your laptop screen and use your phone as its touchpad.'],['You stay in control','Nothing connects until you accept it. The microphone is used only when you tap Speak.']];
+let step=0,me={},n=0;try{me=JSON.parse(Android.profile())||{}}catch(e){}
+const page=id=>{['intro','account','radar'].forEach(i=>$(i).hidden=i!==id);scrollTo(0,0)};
+function slide(){const s=$('intro');s.querySelector('h1').textContent=slides[step][0];s.querySelector('p').textContent=slides[step][1];s.querySelectorAll('i').forEach((d,i)=>d.className=i===step?'on':'');$('next').textContent=step<2?'Next':'Get started'}
+$('next').onclick=()=>{if(step<2){step++;slide()}else account()};
+function photo(v){me.photo=v;const f=/^face:(\d)$/.exec(v||''),p=$('pv');p.style.backgroundImage=v?`url(${f?'faces/'+f[1]+'.webp':v})`:'';p.style.backgroundSize=f?'1000% 600%':'cover';p.style.backgroundPosition=f?'0 0':'center';p.textContent=v?'':($('nm').value.trim()[0]||'+').toUpperCase();[...$('faces').children].forEach((b,i)=>b.classList.toggle('sel',v==='face:'+i))}
+for(let i=0;i<10;i++){const b=document.createElement('button');b.setAttribute('aria-label','Face '+(i+1));b.style.backgroundImage=`url(faces/${i}.webp)`;b.onclick=()=>photo('face:'+i);$('faces').append(b)}
+$('file').onchange=async()=>{const f=$('file').files[0];if(!f)return;const img=await createImageBitmap(f),s=Math.min(img.width,img.height),o=document.createElement('canvas');o.width=o.height=128;o.getContext('2d').drawImage(img,(img.width-s)/2,(img.height-s)/2,s,s,0,0,128,128);photo(o.toDataURL('image/jpeg',.75))};
+function account(){page('account');$('nm').value=me.name||'';$('nick').value=me.nickname||'';$('nm').oninput();photo(me.photo||'')}
+$('nm').oninput=()=>{$('create').disabled=!$('nm').value.trim();if(!me.photo)photo('')};
+$('create').onclick=()=>{me.name=$('nm').value.trim();me.nickname=$('nick').value.trim();Android.saveProfile(JSON.stringify(me));radar()};
+$('edit').onclick=account;
+
+/* dotted radar: rings of dots with a sweep that lights them up; the same style draws the intro art */
+function dots(cv,t){const g=cv.getContext('2d'),c=cv.width/2,turn=t/1600%(2*Math.PI);g.clearRect(0,0,cv.width,cv.height);g.fillStyle='#fff';
+ for(let k=1;k<=9;k++){const R=c*.96*k/9,count=k*14;for(let i=0;i<count;i++){const a=i/count*2*Math.PI,lag=(turn-a+4*Math.PI)%(2*Math.PI),glow=Math.max(0,1-lag/1.7);
+  g.globalAlpha=.16+.84*glow;g.beginPath();g.arc(c+R*Math.cos(a),c+R*Math.sin(a),2+3.5*glow*k/9,0,7);g.fill()}}}
+const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+(function loop(t){const cv=!$('radar').hidden?$('r').firstElementChild:!$('intro').hidden?$('art'):null;if(cv)dots(cv,calm?0:t||0);requestAnimationFrame(loop)})();
+
+const spots=[[68,30],[30,66],[70,72],[28,30],[50,12],[50,88]];
+function scan(){n=0;$('blips').textContent='';$('s').textContent='Searching your Wi-Fi…';Android.scanNearby()}
+function radar(){page('radar');$('m').textContent='';JSON.parse(Android.saved()).forEach((name,i)=>{const b=document.createElement('button');b.textContent='Reconnect to '+name;b.onclick=()=>Android.use(i);$('m').append(b)});scan()}
 function found(host,d){const b=document.createElement('button'),i=document.createElement('i'),t=document.createElement('span'),p=spots[n++%6],f=/^face:(\d)$/.exec(d.photo||'');
-b.className='d';b.style.left=p[0]+'%';b.style.top=p[1]+'%';t.textContent=d.name;
-if(f){i.style.backgroundImage='url(http://'+host+'/faces/'+f[1]+'.webp)';i.style.backgroundSize='1000% 600%';i.style.backgroundPosition='0 0';let k=0;setInterval(()=>{k=(k+1)%24;i.style.backgroundPosition=(k%10)*100/9+'% '+Math.floor(k/10)*20+'%'},83)}
-else if(/^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(d.photo))i.style.backgroundImage='url('+d.photo+')';else i.textContent=(d.name||'J')[0];
-b.append(i,t);b.onclick=()=>Android.open(host);r.append(b);s.textContent='Tap your laptop to connect'}
-function done(){if(!n)s.textContent='No laptop found. Check that JARVIS is open and both are on the same Wi-Fi.'}
-scan()</script>
-<script>/* laptops already paired */
-JSON.parse(Android.saved()).forEach((name,i)=>{const b=document.createElement('button');b.className='b';b.textContent=name;b.onclick=()=>Android.use(i);m.append(b)})</script>
+ b.className='d';b.style.left=p[0]+'%';b.style.top=p[1]+'%';t.textContent=d.name;
+ if(f){i.style.backgroundImage=`url(faces/${f[1]}.webp)`;i.style.backgroundSize='1000% 600%';i.style.backgroundPosition='0 0';let k=0;setInterval(()=>{k=(k+1)%24;i.style.backgroundPosition=(k%10)*100/9+'% '+Math.floor(k/10)*20+'%'},83)}
+ else if(/^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(d.photo))i.style.backgroundImage=`url(${d.photo})`;else i.textContent=(d.name||'J')[0];
+ b.append(i,t);b.onclick=()=>Android.open(host);$('blips').append(b);$('s').textContent='Tap your laptop to connect'}
+function done(){if(!n)$('s').textContent='No laptop found. Scan its QR code, or check that both are on the same Wi-Fi.'}
+slide();me.name?radar():page('intro');
+</script>
