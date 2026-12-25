@@ -27,12 +27,21 @@ public class LinkService extends Service {
             running = true;
             new Thread(() -> {
                 while (running) {
-                    try { poll(); } catch (Exception ignored) { /* laptop off: try again */ }
+                    try { poll(); } catch (IOException away) { useRelay(); } catch (Exception ignored) { /* try again */ }
                     SystemClock.sleep(3000);
                 }
             }).start();
         }
         return START_STICKY;
+    }
+
+    /* left the laptop's Wi-Fi: carry on through the relay */
+    private void useRelay() {
+        SharedPreferences p = getSharedPreferences("jarvis", 0);
+        if (p.getString("link", "").startsWith("https://") && !p.getString("host", "").equals(Proxy.HOST)) {
+            p.edit().putString("host", Proxy.HOST).apply();
+            Proxy.start(this);
+        }
     }
 
     private void poll() throws Exception {
@@ -44,7 +53,7 @@ public class LinkService extends Service {
             c.setDoOutput(true);
             c.setRequestProperty("X-Code", p.getString("code", ""));
             int battery = getSystemService(BatteryManager.class).getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY);
-            c.getOutputStream().write(("{\"battery\":" + battery + "}").getBytes("UTF-8"));
+            c.getOutputStream().write(new JSONObject().put("battery", battery).put("name", Build.MODEL).toString().getBytes("UTF-8"));
             if (c.getResponseCode() != 200) { SystemClock.sleep(30000); return; }
             String body = new BufferedReader(new InputStreamReader(c.getInputStream(), "UTF-8")).readLine();
             JSONArray list = new JSONObject(body).getJSONArray("commands");

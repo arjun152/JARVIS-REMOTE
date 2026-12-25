@@ -1,0 +1,20 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>body{margin:0;padding:24px;background:#000;color:#f2f2f2;font-family:sans-serif;text-align:center}
+#r{position:relative;width:100%;max-width:340px;aspect-ratio:1;margin:12px auto;border-radius:50%;background:repeating-radial-gradient(circle,#0000 0 34px,#333 35px 36px);overflow:hidden}
+#r:before{content:"";position:absolute;inset:0;border-radius:50%;background:conic-gradient(#fff5,#0000 80deg);animation:s 3s linear infinite}@keyframes s{to{transform:rotate(1turn)}}
+.d{position:absolute;transform:translate(-50%,-50%);background:none;border:0;color:inherit;font-size:13px;width:90px}
+.d i{display:block;width:60px;height:60px;margin:0 auto 4px;border-radius:50%;background:#eee center/cover;color:#111;font:600 24px/60px sans-serif;border:2px solid #fff}
+input,.b{box-sizing:border-box;width:100%;max-width:340px;padding:14px;margin:6px 0;border-radius:99px;border:1px solid #555;background:none;color:inherit;font-size:16px}</style>
+<h2>Connect your laptop</h2><button class="b" style="background:#f2f2f2;color:#111;font-weight:700" onclick="Android.qr()">Scan QR code</button><div id="m"></div><p id="s">Searching your Wi-Fi…</p><div id="r"></div>
+<button class="b" onclick="scan()">Scan again</button><input id="a" placeholder="Or type address, e.g. 192.168.1.5"><button class="b" onclick="Android.open(a.value)">Connect</button>
+<script>const spots=[[68,30],[30,66],[68,72],[30,30],[50,14],[50,86]];let n=0;
+function scan(){n=0;r.textContent='';s.textContent='Searching your Wi-Fi…';Android.scanNearby()}
+function found(host,d){const b=document.createElement('button'),i=document.createElement('i'),t=document.createElement('span'),p=spots[n++%6],f=/^face:(\d)$/.exec(d.photo||'');
+b.className='d';b.style.left=p[0]+'%';b.style.top=p[1]+'%';t.textContent=d.name;
+if(f){i.style.backgroundImage='url(http://'+host+'/faces/'+f[1]+'.webp)';i.style.backgroundSize='1000% 600%';i.style.backgroundPosition='0 0';let k=0;setInterval(()=>{k=(k+1)%24;i.style.backgroundPosition=(k%10)*100/9+'% '+Math.floor(k/10)*20+'%'},83)}
+else if(/^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(d.photo))i.style.backgroundImage='url('+d.photo+')';else i.textContent=(d.name||'J')[0];
+b.append(i,t);b.onclick=()=>Android.open(host);r.append(b);s.textContent='Tap your laptop to connect'}
+function done(){if(!n)s.textContent='No laptop found. Check that JARVIS is open and both are on the same Wi-Fi.'}
+scan()</script>
+<script>/* laptops already paired */
+JSON.parse(Android.saved()).forEach((name,i)=>{const b=document.createElement('button');b.className='b';b.textContent=name;b.onclick=()=>Android.use(i);m.append(b)})</script>
