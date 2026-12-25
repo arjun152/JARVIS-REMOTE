@@ -1,0 +1,5 @@
+• Send several files to your laptop at once
+• New animated radar for nearby laptops
+• Back now opens a home screen
+• Fixed repeated laptop icons and intro animation
+• Update screen now shows what changed
