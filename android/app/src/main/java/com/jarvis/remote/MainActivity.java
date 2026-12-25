@@ -64,10 +64,7 @@ public class MainActivity extends Activity {
             }
         });
         if (p.getString("host", "").isEmpty()) setup();
-        else if (p.getString("lan", "").isEmpty()) connect();
-        else try {      // the laptop's address may have changed since last time
-            select(new JSONObject().put("lan", p.getString("lan", "")).put("link", p.getString("link", "")).put("code", p.getString("code", "")));
-        } catch (org.json.JSONException e) { setup(); }
+        else setup();      // connect only when a laptop is tapped
     }
 
     private void connect() {
@@ -84,7 +81,8 @@ public class MainActivity extends Activity {
         catch (org.json.JSONException e) { return new org.json.JSONArray(); }
     }
 
-    private void setup() { web.loadUrl(CONNECT); }
+    private void setup() { web.loadUrl(launched ? CONNECT + "#s" : CONNECT); launched = true; }
+    private boolean launched;
 
     private boolean copying;
 
@@ -122,12 +120,48 @@ public class MainActivity extends Activity {
         String lan = device.optString("lan"), link = device.optString("link");
         new Thread(() -> {
             boolean near = !lan.isEmpty() && hello(lan, 1500) != null;
+            if (near && rejected(lan, device.optString("code"))) {
+                runOnUiThread(() -> { drop(device.optString("code")); toast("Removed on the laptop. Press F8 and scan to pair again."); scan(); });
+                return;
+            }
             runOnUiThread(() -> {
+                if (link.isEmpty() && !near) { toast("Laptop not reachable"); return; }
                 p.edit().putString("link", link).putString("lan", lan).putString("code", device.optString("code"))
                         .putString("host", near || link.isEmpty() ? lan : Proxy.HOST).apply();
                 connect();
             });
         }).start();
+    }
+
+    private static boolean rejected(String host, String code) {
+        try {
+            HttpURLConnection c = (HttpURLConnection) new URL("http://" + host + "/status").openConnection();
+            c.setConnectTimeout(3000);
+            c.setReadTimeout(3000);
+            c.setDoOutput(true);
+            c.setRequestProperty("X-Code", code);
+            c.getOutputStream().write("{}".getBytes("UTF-8"));
+            return c.getResponseCode() == 401;
+        } catch (IOException e) { return false; }
+    }
+
+    private void drop(String code) {
+        org.json.JSONArray old = devicesSaved(), list = new org.json.JSONArray();
+        for (int i = 0; i < old.length(); i++)
+            if (!old.optJSONObject(i).optString("code").equals(code)) list.put(old.optJSONObject(i));
+        p.edit().putString("devices", list.toString()).apply();
+        if (p.getString("code", "").equals(code)) {
+            stopService(new Intent(this, LinkService.class));
+            p.edit().remove("code").remove("host").remove("lan").remove("link").apply();
+        }
+    }
+
+    @JavascriptInterface public void forget(int index) {
+        runOnUiThread(() -> {
+            JSONObject d = devicesSaved().optJSONObject(index);
+            if (d != null) drop(d.optString("code"));
+            setup();
+        });
     }
 
     private void scan() { startActivityForResult(new Intent(this, ScanActivity.class), 4); }
@@ -272,27 +306,47 @@ public class MainActivity extends Activity {
     }
 
     @Override public void onBackPressed() {
-        if (CONNECT.equals(web.getUrl())) { super.onBackPressed(); return; }
+        if (String.valueOf(web.getUrl()).startsWith(CONNECT)) { super.onBackPressed(); return; }
         web.evaluateJavascript("(function(){var h=document.getElementById('home');if(h&&!h.classList.contains('show')){document.querySelector('nav [data-tab=home]').click();return 1}return 0})()",
                 moved -> { if (!"1".equals(moved)) finish(); });
     }
 
-    @JavascriptInterface public void listen() {
-        runOnUiThread(() -> {
-            try {
-                startActivityForResult(new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
-                        .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM), 1);
-            } catch (ActivityNotFoundException e) {
-                Toast.makeText(this, "No speech service on this phone", Toast.LENGTH_SHORT).show();
+    private android.speech.SpeechRecognizer ear;
+
+    @JavascriptInterface public void listen() { runOnUiThread(this::hear); }
+
+    private void hear() {
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, 5);
+            return;
+        }
+        if (!android.speech.SpeechRecognizer.isRecognitionAvailable(this)) { toast("No speech service on this phone"); return; }
+        if (ear != null) ear.destroy();
+        ear = android.speech.SpeechRecognizer.createSpeechRecognizer(this);
+        ear.setRecognitionListener(new android.speech.RecognitionListener() {
+            public void onResults(Bundle b) {
+                java.util.ArrayList<String> r = b.getStringArrayList(android.speech.SpeechRecognizer.RESULTS_RECOGNITION);
+                if (r != null && !r.isEmpty()) js("window.heard(" + JSONObject.quote(r.get(0)) + ")");
             }
+            public void onError(int code) { toast("Did not catch that. Tap Speak again."); }
+            public void onReadyForSpeech(Bundle b) { toast("Listening…"); }
+            public void onBeginningOfSpeech() { }
+            public void onRmsChanged(float v) { }
+            public void onBufferReceived(byte[] b) { }
+            public void onEndOfSpeech() { }
+            public void onPartialResults(Bundle b) { }
+            public void onEvent(int t, Bundle b) { }
         });
+        ear.startListening(new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM));
+    }
+
+    @Override public void onRequestPermissionsResult(int req, String[] names, int[] results) {
+        if (req == 5 && results.length > 0 && results[0] == 0) hear();
     }
 
     @Override protected void onActivityResult(int req, int res, Intent data) {
         if (req == 4 && res == RESULT_OK && data != null) pair(data.getStringExtra("qr"));
-        if (req == 1 && res == RESULT_OK && data != null)
-            web.evaluateJavascript("window.heard(" + JSONObject.quote(
-                    data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS).get(0)) + ")", null);
         if (req == 2 && files != null) {
             files.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(res, data));
             files = null;

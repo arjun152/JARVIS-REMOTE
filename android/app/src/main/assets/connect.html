@@ -19,52 +19,57 @@ input{background:#151515;border:1px solid #222;border-radius:16px;padding:16px}i
 #faces{display:flex;gap:12px;overflow-x:auto;padding:6px 2px;flex:none}#faces button{width:64px;height:64px;padding:0;border:2px solid transparent;border-radius:50%}#faces .sel{border-color:#fff}
 .row{display:flex;align-items:center;gap:14px;background:#151515;text-align:left}.row .face{width:46px;height:46px;flex:none;background-color:#2a2a2a;text-align:center;font:600 20px/46px sans-serif}.row small{display:block;color:#888}
 #s:before{content:"";display:inline-block;width:8px;height:8px;margin-right:8px;border-radius:9px;background:#fff;animation:b 1s infinite alternate}@keyframes b{to{opacity:.15}}
+#globe{width:min(80vw,320px);height:min(80vw,320px)}
+#faces{display:grid!important;grid-template-columns:repeat(4,64px);justify-content:space-between;row-gap:14px;overflow:visible!important}
+.face{background-clip:padding-box!important;background-origin:padding-box;background-repeat:no-repeat}
+#radar{position:relative;flex:none;width:min(80vw,320px);height:min(80vw,320px);margin:0 auto;border-radius:50%;background:radial-gradient(#fff5 1.2px,#0000 1.6px) 0 0/14px 14px;border:2px dotted #555}
+#radar .pin{position:absolute;width:auto;padding:0;transform:translate(-50%,-50%);font-size:12px;display:flex;flex-direction:column;align-items:center}#radar .face{width:56px;height:56px;background-color:#333;font:600 22px/56px sans-serif}#radar .x{color:#999;padding:2px 10px}
 </style>
 
 <div id="splash" role="status" aria-label="Loading JARVIS" hidden><canvas></canvas><b></b><small>Your personal assistant</small><i></i></div>
 
-<section id="intro" class="c" hidden><div class="grow"></div><h1>Welcome to JARVIS</h1><p>Your laptop, controlled from your phone. Setup takes three short steps.</p><button class="main" id="next">Get started</button></section>
-
-<section id="start" hidden><div class="grow"></div><h1>Welcome</h1><p>If you already have a JARVIS account on your laptop, use the same one here.</p><div class="grow"></div>
-<button class="main" onclick="Android.useLaptop()">Use my laptop account</button><p style="text-align:center;font-size:13px">Press F8 on the laptop, then scan the code</p>
-<button class="soft" onclick="account()">Create a new account</button></section>
+<section id="intro" class="c" hidden><div class="grow"></div><canvas id="globe" width="640" height="640"></canvas><h1 style="font-size:38px">Welcome to JARVIS</h1><p>Your laptop, controlled from your phone. Setup takes three short steps.</p><button class="main" id="next">Get started</button></section>
 
 <section id="account" hidden><h1>Your profile</h1><p>Choose a face or a photo.</p>
 <div id="pv" class="face"></div><div id="faces"></div><button class="link" onclick="file.click()">Upload a photo instead</button><input type="file" id="file" accept="image/*" hidden>
 <input id="nm" placeholder="Your name" maxlength="40"><input id="nick" placeholder="Nickname (optional)" maxlength="40"><div class="grow"></div>
-<button class="main" id="create" disabled>Continue</button><button class="link" id="back">Back</button></section>
+<button class="main" id="create" disabled>Continue</button><button class="link" onclick="Android.useLaptop()">Use my laptop account instead</button><button class="link" id="back">Back</button></section>
 
-<section id="connect" hidden><h1>Connect your laptop</h1><p>Press F8 on the laptop and scan the code.</p>
+<section id="connect" hidden><button class="link" style="text-align:left" onclick="account()">‹ Back</button><h1>Devices</h1><p>Tap your laptop to connect.</p><div id="radar"></div>
 <button class="main" onclick="Android.qr()">Scan QR code</button><div id="m" style="display:contents"></div><p id="s"></p><div id="list" style="display:contents"></div>
 <div class="grow"></div><input id="a" placeholder="Or type the laptop address"><button class="soft" onclick="Android.open(a.value)">Connect</button>
-<button class="link" onclick="scan()">Search again</button><button class="link" onclick="account()">Edit profile</button></section>
+<button class="link" onclick="scan()">Search again</button></section>
 
 <script src="dots.js"></script>
 <script>
 const $=id=>document.getElementById(id);
 let me={},n=0;try{me=JSON.parse(Android.profile())||{}}catch(e){}
-const page=id=>{['intro','start','account','connect'].forEach(i=>$(i).hidden=i!==id);scrollTo(0,0)};
-$('next').onclick=()=>page('start');
+const page=id=>{['intro','account','connect'].forEach(i=>$(i).hidden=i!==id);scrollTo(0,0)};
+$('next').onclick=()=>account();
 
 /* every face on screen shares one clock */
 const faceOf=v=>/^face:(\d)$/.exec(v||''),animate=(el,i)=>{el.classList.add('a');el.style.backgroundImage=`url(faces/${i}.webp)`};
-let k=0;setInterval(()=>{k=(k+1)%84;const f=k<48?k%24:k-24,at=(f%10)*100/9+'% '+Math.floor(f/10)*20+'%';document.querySelectorAll('.face.a').forEach(e=>e.style.backgroundPosition=at)},83);
-for(let i=0;i<10;i++){new Image().src=`faces/${i}.webp`;const b=document.createElement('button');b.className='face';b.setAttribute('aria-label','Face '+(i+1));animate(b,i);b.onclick=()=>photo('face:'+i);$('faces').append(b)}
+let k=0;setInterval(()=>{k=(k+1)%84;document.querySelectorAll('.face.a').forEach(e=>{let f=k%24;if(e.move!==undefined){f=24+e.move++;if(e.move>35)delete e.move}e.style.backgroundPosition=(f%10)*100/9+'% '+Math.floor(f/10)*20+'%'})},83);
+for(let i=0;i<10;i++){new Image().src=`faces/${i}.webp`;const b=document.createElement('button');b.className='face';b.setAttribute('aria-label','Face '+(i+1));animate(b,i);b.onclick=()=>{photo('face:'+i);b.move=$('pv').move=0};$('faces').append(b)}
 function show(el,v,name){const f=faceOf(v);el.classList.remove('a','photo');el.style.backgroundImage=el.style.backgroundPosition='';el.textContent='';
  if(f)animate(el,f[1]);else if(/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=]+$/.test(v||'')){el.classList.add('photo');el.style.backgroundImage=`url(${v})`}else el.textContent=(name||'+')[0].toUpperCase()}
 function photo(v){me.photo=v;show($('pv'),v,$('nm').value.trim());[...$('faces').children].forEach((b,i)=>b.classList.toggle('sel',v==='face:'+i))}
 $('file').onchange=async()=>{const f=$('file').files[0];if(!f)return;const img=await createImageBitmap(f),s=Math.min(img.width,img.height),o=document.createElement('canvas');o.width=o.height=128;o.getContext('2d').drawImage(img,(img.width-s)/2,(img.height-s)/2,s,s,0,0,128,128);photo(o.toDataURL('image/jpeg',.75))};
 function account(){page('account');$('nm').value=me.name||'';$('nick').value=me.nickname||'';$('create').disabled=!me.name;photo(me.photo||'face:0')}
 $('nm').oninput=()=>{$('create').disabled=!$('nm').value.trim();if(!faceOf(me.photo))photo(me.photo)};
-$('back').onclick=()=>me.name?connect():page('start');
+$('back').onclick=()=>me.name?connect():page('intro');
 $('create').onclick=()=>{me.name=$('nm').value.trim();me.nickname=$('nick').value.trim();Android.saveProfile(JSON.stringify(me));connect()};
 
 function row(name,sub,photoValue,go){const b=document.createElement('button'),f=document.createElement('span'),t=document.createElement('span'),s=document.createElement('small');
  b.className='row';f.className='face';show(f,photoValue,name);t.textContent=name;s.textContent=sub;t.append(s);b.append(f,t);b.onclick=go;return b}
 function scan(){n=0;$('list').textContent='';$('s').textContent='Looking for laptops on this Wi-Fi';Android.scanNearby()}
-function connect(){page('connect');$('m').textContent='';JSON.parse(Android.saved()).forEach((name,i)=>$('m').append(row(name,'Paired · tap to reconnect','',()=>Android.use(i))));scan()}
-function found(host,d){n++;$('list').append(row(d.name||'Laptop','Nearby · tap to connect',d.photo,()=>Android.open(host)));$('s').textContent='Nearby'}
-function done(){if(!n)$('s').textContent='No laptop found nearby'}
+let saved=[],pins=0;
+function pin(name,pic,go,i){const w=document.createElement('div'),f=document.createElement('span'),t=document.createElement('span'),a=pins++*2.2-1.2,r=pins>1?32:26;
+ w.className='pin';w.style.left=50+r*Math.cos(a)+'%';w.style.top=50+r*Math.sin(a)+'%';f.className='face';show(f,pic,name);t.textContent=name;w.append(f,t);w.onclick=go;
+ if(i!==undefined){const x=document.createElement('button');x.className='x';x.textContent='Remove';x.onclick=e=>{e.stopPropagation();Android.forget(i)};w.append(x)}$('radar').append(w)}
+function connect(){page('connect');$('m').textContent='';$('radar').textContent='';pins=0;saved=JSON.parse(Android.saved());saved.forEach((n,i)=>pin(n,'',()=>Android.use(i),i));scan()}
+function found(host,d){n++;const name=d.name||'Laptop';if(!saved.includes(name))pin(name,d.photo,()=>Android.qr());$('s').textContent=''}
+function done(){if(!n&&!saved.length)$('s').textContent='No laptop found nearby'}
 /* the same opening animation as the laptop's page */
 const first=()=>me.name?connect():page('intro');
 function splash(){const sp=$('splash'),cv=sp.querySelector('canvas'),word=sp.querySelector('b'),d=devicePixelRatio||1,t0=performance.now();
@@ -76,5 +81,6 @@ function splash(){const sp=$('splash'),cv=sp.querySelector('canvas'),word=sp.que
   x2.fill();requestAnimationFrame(draw)})();
  setTimeout(()=>{sp.classList.add('gone');setTimeout(()=>{sp.hidden=true;first()},600)},4200)}
 let opened;try{opened=sessionStorage.getItem('splash');sessionStorage.setItem('splash','1')}catch(e){}
-opened?first():splash();
+location.hash||opened?first():splash();
+const gl=$('globe').getContext('2d');(function spin(t){if(!$('intro').hidden){gl.clearRect(0,0,640,640);gl.fillStyle='#fff';gl.beginPath();for(const[u,v,z]of DOTS){const x=320+u*270,y=320+v*270+Math.sin(u*2.6+v*1.8-(t||0)/1100)*9,r=Math.max(.6,z*270);gl.moveTo(x+r,y);gl.arc(x,y,r,0,7)}gl.fill()}requestAnimationFrame(spin)})();
 </script>
